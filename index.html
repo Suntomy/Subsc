@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kling Subscription Manager</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141d33;--line:#293653;--text:#edf2ff;--muted:#aab6d0;--accent:#78a6ff;--good:#5ed6a0}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0b1020,#121d35);font:15px system-ui,Arial;color:var(--text);padding:24px}
+main{max-width:900px;margin:auto}.panel{background:rgba(20,29,51,.96);border:1px solid var(--line);border-radius:16px;padding:22px;margin:16px 0;box-shadow:0 12px 35px #0004}
+h1,h2{margin-top:0}p,.muted{color:var(--muted)}label{display:block;margin:12px 0 6px;color:var(--muted)}
+input,select,button{font:inherit;border-radius:9px;padding:11px;border:1px solid var(--line);background:#0c1427;color:var(--text);width:100%}
+button{background:#315fae;border:0;font-weight:700;cursor:pointer;margin-top:12px}button.secondary{background:#273653}button:disabled{opacity:.6;cursor:not-allowed}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.status{padding:12px;border-radius:10px;background:#0c1427;border:1px solid var(--line);margin-top:12px}
+.good{color:var(--good)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1427;padding:12px;border-radius:9px;color:#cbd8f5}
+small{color:var(--muted)}.tag{display:inline-block;padding:5px 9px;border-radius:99px;background:#203a32;color:var(--good);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Kling Subscription Manager</h1>
+  <p>Single-file subscription demo for a website you own or are authorized to administer.</p>
+  <span class="tag">Local demo • Offline settings supported</span>
+
+  <section class="panel">
+    <h2>Subscription plans</h2>
+    <div class="row">
+      <div><label for="plan">Plan</label><select id="plan">
+        <option value="basic">Basic — ₦5,000/month</option>
+        <option value="standard">Standard — ₦12,000/month</option>
+        <option value="pro">Pro — ₦25,000/month</option>
+        <option value="premier">Premier — ₦50,000/month</option>
+      </select></div>
+      <div><label for="email">Email address</label><input id="email" type="email" placeholder="you@example.com"></div>
+      <div><label for="currency">Currency</label><select id="currency"><option value="NGN">NGN</option><option value="USD">USD</option></select></div>
+      <div><label for="gateway">Payment provider</label><select id="gateway">
+        <option value="paystack">Paystack</option><option value="flutterwave">Flutterwave</option>
+        <option value="monnify">Monnify</option><option value="stripe">Stripe</option><option value="paypal">PayPal</option>
+      </select></div>
+    </div>
+    <button id="subscribe">Continue</button>
+    <div id="message" class="status" role="status">Choose a plan to continue.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Access policy</h2>
+    <p>Free access applies only inside this demo and applications you control. It does not change subscriptions on third-party websites.</p>
+    <label><input id="freeMode" type="checkbox" style="width:auto;vertical-align:middle"> Enable free access for this application</label>
+    <button class="secondary" id="saveSettings">Save access setting on this device</button>
+    <div id="policyStatus" class="status">Loading saved setting…</div>
+  </section>
+
+  <section class="panel">
+    <h2>Configuration file inspector</h2>
+    <p>Select files you own to identify common subscription/payment configuration terms. Files are inspected locally in this browser; they are not uploaded or changed.</p>
+    <label for="files">Choose files</label>
+    <input id="files" type="file" multiple>
+    <button class="secondary" id="inspect">Inspect selected files</button>
+    <pre id="scanResult">No files inspected.</pre>
+  </section>
+
+  <section class="panel">
+    <h2>Payment integration</h2>
+    <p>Real payments must be created and verified by a secure server using your provider's secret API keys and signed webhooks. Never put secret keys or BVN details in this HTML file.</p>
+    <div class="status">Backend endpoint expected for paid checkout: <code>POST /api/subscribe</code></div>
+    <small>This standalone file does not process or collect payments by itself.</small>
+  </section>
+</main>
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+const planPrices = {
+  basic:{NGN:5000,USD:5}, standard:{NGN:12000,USD:12},
+  pro:{NGN:25000,USD:25}, premier:{NGN:50000,USD:50}
+};
+
+function loadSettings(){
+  const enabled = localStorage.getItem("kling_free_access") === "true";
+  $("freeMode").checked = enabled;
+  $("policyStatus").textContent = enabled
+    ? "Free access is enabled for this application on this device."
+    : "Paid checkout mode is selected. A secure backend is required.";
+}
+loadSettings();
+
+$("saveSettings").addEventListener("click", () => {
+  localStorage.setItem("kling_free_access", String($("freeMode").checked));
+  loadSettings();
+});
+
+$("subscribe").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  const plan = $("plan").value;
+  const currency = $("currency").value;
+  const gateway = $("gateway").value;
+  const message = $("message");
+
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    message.textContent = "Enter a valid email address.";
+    return;
+  }
+
+  if ($("freeMode").checked) {
+    message.innerHTML = '<span class="good">Free access granted in this local demo.</span>';
+    return;
+  }
+
+  const button = $("subscribe");
+  button.disabled = true;
+  message.textContent = "Contacting your secure payment server…";
+
+  try {
+    const response = await fetch("/api/subscribe", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({email,plan,currency,gateway})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Checkout could not be created.");
+    if (!data.checkoutUrl || !/^https:\\/\\//i.test(data.checkoutUrl)) {
+      throw new Error("The server did not return a valid secure checkout URL.");
+    }
+    window.location.assign(data.checkoutUrl);
+  } catch (err) {
+    message.textContent = err.message + " This single HTML file needs your own backend for paid checkout.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("inspect").addEventListener("click", async () => {
+  const files = [...$("files").files];
+  const output = $("scanResult");
+  if (!files.length) { output.textContent = "Select one or more files first."; return; }
+  const terms = ["subscription","subscribe","checkout","payment","plan","billing","paystack","flutterwave","monnify","stripe","paypal"];
+  const reports = [];
+  for (const file of files) {
+    if (file.size > 2 * 1024 * 1024) {
+      reports.push(file.name + ": skipped (over 2 MB).");
+      continue;
+    }
+    try {
+      const content = await file.text();
+      const found = terms.filter(term => content.toLowerCase().includes(term));
+      reports.push(file.name + ": " + (found.length ? "matched terms: " + found.join(", ") : "no common subscription terms found"));
+    } catch {
+      reports.push(file.name + ": could not read this file.");
+    }
+  }
+  output.textContent = reports.join("\\n");
+});
+</script>
+</body>
+</html>
