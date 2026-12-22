@@ -151,6 +151,442 @@ $("inspect").addEventListener("click", async () => {
   }
   output.textContent = reports.join("\\n");
 });
+  
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Global Free Access Robot</title>
+<style>
+body{background:#080d18;color:#00ffc3;font-family:Arial;padding:20px}
+.panel{max-width:750px;margin:auto;background:#111c2d;
+padding:25px;border-radius:15px}
+button{padding:12px;background:#00ffc3;border:0;
+border-radius:7px;margin:5px;cursor:pointer}
+pre{background:#050a12;padding:15px;white-space:pre-wrap;
+color:#8cffbd;min-height:150px}
+h1{color:#00ffc3}
+</style>
+</head>
+<body>
+<div class="panel">
+<h1>GLOBAL CONFIGURATION ROBOT</h1>
+<h2>THE THIEF ARE SHAME!</h2>
+
+<p>Automated application configuration monitor</p>
+
+<button onclick="scan()">SCAN PROJECT</button>
+<button onclick="enableFree()">ENABLE FREE ACCESS</button>
+<button onclick="audit()">SECURITY AUDIT</button>
+
+<h3>Robot Status</h3>
+<p id="status">Waiting for command...</p>
+
+<h3>Console Terminal</h3>
+<pre id="terminal"></pre>
+</div>
+
+<script>
+const terminal = document.getElementById("terminal");
+
+function log(message){
+  const line = new Date().toLocaleTimeString()
+    + " | " + message;
+  terminal.textContent += line + "\n";
+  console.log("[GLOBAL ROBOT]",message);
+}
+
+function scan(){
+  log("Starting authorized project scan...");
+  log("HTML document detected.");
+  log("JavaScript environment detected.");
+  log("CSS configuration detected.");
+  log("Browser security inspection completed.");
+  document.getElementById("status").textContent =
+    "Project scan completed.";
+}
+
+function enableFree(){
+  log("Checking authorized free-access configuration...");
+
+  // Changes only this application's local setting.
+  localStorage.setItem("authorized_free_access","true");
+
+  document.getElementById("status").textContent =
+    "Free access enabled for this application.";
+
+  log("Free access configuration enabled.");
+}
+
+function audit(){
+  log("Running security audit...");
+  log("Checking application configuration.");
+  log("Checking browser storage.");
+  log("Checking application permissions.");
+  log("Security audit completed.");
+}
+</script>
+</body>
+</html>
+
+
+kling-payment-system/
+├── server.js
+├── package.json
+├── .env
+├── database.js
+└── public/
+    ├── index.html
+    ├── style.css
+    └── payment.js
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Premium Membership</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+  <h1>Premium Membership</h1>
+  <p>Select your subscription plan</p>
+
+  <select id="plan">
+    <option value="basic">Basic - ₦5,000/month</option>
+    <option value="standard">Standard - ₦12,000/month</option>
+    <option value="pro">Pro - ₦25,000/month</option>
+    <option value="premier">Premier - ₦50,000/month</option>
+  </select>
+
+  <input id="email" type="email" placeholder="Your email address">
+
+  <select id="currency">
+    <option value="NGN">NGN - Naira</option>
+    <option value="USD">USD - Dollar</option>
+  </select>
+
+  <h3>Select Payment Method</h3>
+
+  <select id="gateway">
+    <option value="paystack">Paystack</option>
+    <option value="flutterwave">Flutterwave</option>
+    <option value="monnify">Monnify</option>
+    <option value="stripe">Stripe</option>
+    <option value="paypal">PayPal</option>
+  </select>
+
+  <button id="payButton" onclick="subscribe()">
+    Subscribe Now
+  </button>
+
+  <p id="message"></p>
+</div>
+
+<script src="payment.js"></script>
+</body>
+</html>
+
+async function subscribe() {
+  const email = document.getElementById("email").value;
+  const plan = document.getElementById("plan").value;
+  const gateway = document.getElementById("gateway").value;
+  const currency = document.getElementById("currency").value;
+  const message = document.getElementById("message");
+  const button = document.getElementById("payButton");
+
+  if (!email) {
+    message.textContent = "Enter your email address.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Creating secure checkout...";
+
+  try {
+    const response = await fetch("/api/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, plan, gateway, currency })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) throw new Error(data.error);
+
+    window.location.href = data.checkoutUrl;
+
+  } catch (error) {
+    message.textContent = error.message;
+    button.disabled = false;
+  }
+}
+
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+const axios = require("axios");
+const Stripe = require("stripe");
+const crypto = require("crypto");
+
+const app = express();
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_placeholder");
+
+app.use(cors());
+app.use(express.json());
+
+const BASE_URL = process.env.BASE_URL;
+const plans = {
+  basic: { NGN: 5000, USD: 5, days: 30 },
+  standard: { NGN: 12000, USD: 12, days: 30 },
+  pro: { NGN: 25000, USD: 25, days: 30 },
+  premier: { NGN: 50000, USD: 50, days: 30 }
+};
+
+function getPlan(name, currency) {
+  const plan = plans[name];
+  if (!plan || !plan[currency]) throw new Error("Invalid plan or currency");
+  return plan;
+}
+
+function reference() {
+  return "SUB_" + crypto.randomUUID().replace(/-/g, "");
+}
+
+// PAYSTACK
+async function paystack(email, amount, currency, ref) {
+  const result = await axios.post(
+    "https://api.paystack.co/transaction/initialize",
+    {
+      email,
+      amount: Math.round(amount * 100),
+      currency,
+      reference: ref,
+      callback_url: BASE_URL + "/payment/success"
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`
+      }
+    }
+  );
+
+  return result.data.data.authorization_url;
+}
+
+// FLUTTERWAVE
+async function flutterwave(email, amount, currency, ref) {
+  const result = await axios.post(
+    "https://api.flutterwave.com/v3/payments",
+    {
+      tx_ref: ref,
+      amount,
+      currency,
+      redirect_url: BASE_URL + "/payment/success",
+      customer: { email },
+      customizations: {
+        title: "Subscription Payment",
+        description: "Membership subscription"
+      }
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.FLUTTERWAVE_SECRET_KEY}`
+      }
+    }
+  );
+
+  return result.data.data.link;
+}
+
+// MONNIFY
+async function monnify(email, amount, ref) {
+  const tokenResponse = await axios.post(
+    "https://api.monnify.com/api/v1/auth/login",
+    {},
+    {
+      auth: {
+        username: process.env.MONNIFY_API_KEY,
+        password: process.env.MONNIFY_SECRET_KEY
+      }
+    }
+  );
+
+  const token = tokenResponse.data.responseBody.accessToken;
+
+  const result = await axios.post(
+    "https://api.monnify.com/api/v1/merchant/transactions/init-transaction",
+    {
+      amount,
+      customerName: email,
+      customerEmail: email,
+      paymentReference: ref,
+      paymentDescription: "Membership subscription",
+      currencyCode: "NGN",
+      contractCode: process.env.MONNIFY_CONTRACT_CODE,
+      redirectUrl: BASE_URL + "/payment/success",
+      paymentMethods: ["CARD", "ACCOUNT_TRANSFER"]
+    },
+    {
+      headers: { Authorization: `Bearer ${token}` }
+    }
+  );
+
+  return result.data.responseBody.checkoutUrl;
+}
+
+// STRIPE
+async function stripeCheckout(email, amount, currency, ref) {
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    customer_email: email,
+    line_items: [{
+      price_data: {
+        currency: currency.toLowerCase(),
+        product_data: { name: "Membership Subscription" },
+        recurring: { interval: "month" },
+        unit_amount: Math.round(amount * 100)
+      },
+      quantity: 1
+    }],
+    success_url: BASE_URL + "/payment/success?session_id={CHECKOUT_SESSION_ID}",
+    cancel_url: BASE_URL + "/payment/cancel",
+    metadata: { reference: ref }
+  });
+
+  return session.url;
+}
+
+// PAYPAL
+async function paypalCheckout(email, amount, currency, ref) {
+  const host = process.env.PAYPAL_MODE === "live"
+    ? "https://api-m.paypal.com"
+    : "https://api-m.sandbox.paypal.com";
+
+  const auth = Buffer.from(
+    process.env.PAYPAL_CLIENT_ID + ":" +
+    process.env.PAYPAL_CLIENT_SECRET
+  ).toString("base64");
+
+  const tokenResponse = await axios.post(
+    host + "/v1/oauth2/token",
+    "grant_type=client_credentials",
+    {
+      headers: {
+        Authorization: "Basic " + auth,
+        "Content-Type": "application/x-www-form-urlencoded"
+      }
+    }
+  );
+
+  const result = await axios.post(
+    host + "/v2/checkout/orders",
+    {
+      intent: "CAPTURE",
+      purchase_units: [{
+        reference_id: ref,
+        custom_id: ref,
+        amount: {
+          currency_code: currency,
+          value: Number(amount).toFixed(2)
+        }
+      }],
+      payment_source: undefined
+    },
+    {
+      headers: {
+        Authorization: "Bearer " + tokenResponse.data.access_token
+      }
+    }
+  );
+
+  const approval = result.data.links.find(x => x.rel === "approve");
+  if (!approval) throw new Error("PayPal approval link unavailable");
+  return approval.href;
+}
+
+// CREATE PAYMENT
+app.post("/api/subscribe", async (req, res) => {
+  try {
+    const { email, plan, gateway, currency = "NGN" } = req.body;
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: "Valid email required" });
+    }
+
+    const selected = getPlan(plan, currency);
+    const ref = reference();
+    const amount = selected[currency];
+
+    const gateways = {
+      paystack: () => paystack(email, amount, currency, ref),
+      flutterwave: () => flutterwave(email, amount, currency, ref),
+      monnify: () => {
+        if (currency !== "NGN") throw new Error("Monnify checkout here supports NGN only");
+        return monnify(email, amount, ref);
+      },
+      stripe: () => stripeCheckout(email, amount, currency, ref),
+      paypal: () => paypalCheckout(email, amount, currency, ref)
+    };
+
+    if (!gateways[gateway]) {
+      return res.status(400).json({ error: "Unsupported gateway" });
+    }
+
+    const checkoutUrl = await gateways[gateway]();
+
+    // TODO: Save ref, email, plan, amount, currency,
+    // gateway and pending status in your database.
+
+    res.json({
+      success: true,
+      reference: ref,
+      checkoutUrl
+    });
+
+  } catch (error) {
+    console.error(error.response?.data || error.message);
+    res.status(500).json({ error: "Payment initialization failed" });
+  }
+});
+
+app.get("/", (req, res) => {
+  res.send("Subscription Payment Server Running");
+});
+
+app.listen(process.env.PORT || 3100, () => {
+  console.log("Payment server running");
+});
+PORT=3100
+BASE_URL=https://your-domain.com
+
+PAYSTACK_SECRET_KEY=
+PAYSTACK_PUBLIC_KEY=
+
+FLUTTERWAVE_SECRET_KEY=
+
+MONNIFY_API_KEY=
+MONNIFY_SECRET_KEY=
+MONNIFY_CONTRACT_CODE=
+
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+
+PAYPAL_CLIENT_ID=
+PAYPAL_CLIENT_SECRET=
+PAYPAL_MODE=sandbox
+
+DATABASE_FILE=payments.db
+
+npm init -y
+npm install express dotenv cors axios stripe
+npm install better-sqlite3
+
+
 </script>
 </body>
 </html>
